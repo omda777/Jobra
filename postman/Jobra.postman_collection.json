@@ -1,170 +1,328 @@
 {
-	"info": {
-		"_postman_id": "2c51a727-2981-4bba-a3fc-87e64aa25ef1",
-		"name": "Jobra",
-		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"_exporter_id": "54132280",
-		"_collection_link": "https://abdoemad0120-8620709.postman.co/workspace/Abdelrahman-Emad's-Workspace~599bcf53-7157-4f73-829b-dc8d79589142/collection/54132280-2c51a727-2981-4bba-a3fc-87e64aa25ef1?action=share&source=collection_link&creator=54132280"
-	},
-	"item": [
-		{
-			"name": "Company",
-			"item": [
-				{
-					"name": "get_companies",
-					"protocolProfileBehavior": {
-						"disableBodyPruning": true,
-						"disabledSystemHeaders": {
-							"accept": true
-						}
-					},
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Accept",
-								"value": "application/vnd.jobra+json;v=1.0",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "formdata",
-							"formdata": []
-						},
-						"url": {
-							"raw": "{{BASE_URL}}/api/home",
-							"host": [
-								"{{BASE_URL}}"
-							],
-							"path": [
-								"api",
-								"home"
-							]
-						}
-					},
-					"response": []
-				}
-			]
-		},
-		{
-			"name": "Contact",
-			"item": [
-				{
-					"name": "send-message",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Accept",
-								"value": "application/vnd.jobra+json;v=1.0",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n    \"name\":\"abdelrahman emad\",\n    \"message\":\"the google last job not exist\",\n    \"email\" : \"abdo@gmail.com\" ,\n    \"subject\" : \"hello every one\",\n    \"userType\" : \"employee\"\n\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{BASE_URL}}/api/contacts",
-							"host": [
-								"{{BASE_URL}}"
-							],
-							"path": [
-								"api",
-								"contacts"
-							]
-						}
-					},
-					"response": []
-				}
-			]
-		},
-		{
-			"name": "Security",
-			"item": [
-				{
-					"name": "login",
-					"request": {
-						"auth": {
-							"type": "noauth"
-						},
-						"method": "POST",
-						"header": [
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							},
-							{
-								"key": "Accept",
-								"value": "application/vnd.jobra+json;v=1.0",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"username\":\"abdo\",\n  \"password\":\"abdo@123\"\n}"
-						},
-						"url": {
-							"raw": "{{BASE_URL}}/api/auth/login",
-							"host": [
-								"{{BASE_URL}}"
-							],
-							"path": [
-								"api",
-								"auth",
-								"login"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "csrf-token",
-					"request": {
-						"method": "GET",
-						"header": []
-					},
-					"response": []
-				},
-				{
-					"name": "register",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "X-CSRF-TOKEN",
-								"value": "8c9241f8-52d6-4ec2-994a-0765d1eeee88",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n    \"email\":\"sanjana@gmail.com\",\n    \"password\":\"EazyBytes@1803\",\n    \"name\":\"sanjana\",\n    \"mobileNamber\":\"1234567890\"\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{BASE_URL}}/api/register",
-							"host": [
-								"{{BASE_URL}}"
-							],
-							"path": [
-								"api",
-								"register"
-							]
-						}
-					},
-					"response": []
-				}
-			]
-		}
-	]
+  "info": {
+    "name": "Jobra API",
+    "description": "Jobra backend API (Spring Boot, version 1.0 media type).\n\n## Setup\n1. Import `Jobra.postman_collection.json`.\n2. Import `Jobra.postman_environment.json` and select the **Jobra Local** environment.\n3. Run requests in this order: **Auth / Register** -> **Auth / Login** -> anything else.\n\n## Variables (environment)\n- `BASE_URL`     http://localhost:8080\n- `API_VERSION`  1.0\n- `USER_*`       credentials used by Register / Login / Contact\n- `JWT_TOKEN`    filled automatically by Login\n- `CSRF_TOKEN`   filled automatically by the CSRF request or the pre-request script\n\n## CSRF\n`/api/auth/**` is exempt. Every other POST/PUT/PATCH/DELETE needs both the `XSRF-TOKEN` cookie and the matching `X-XSRF-TOKEN` header. The collection pre-request script fetches a fresh token automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const unsafeMethods = [\"POST\", \"PUT\", \"PATCH\", \"DELETE\"];",
+          "const url = pm.request.url.toString();",
+          "const isAuthEndpoint = url.includes(\"/api/auth/\");",
+          "",
+          "// /api/auth/** is exempt from CSRF; every other non-safe request needs a token.",
+          "if (unsafeMethods.includes(pm.request.method) && !isAuthEndpoint) {",
+          "    const csrfUrl = pm.environment.get(\"BASE_URL\") + \"/api/csrf-token\";",
+          "",
+          "    pm.sendRequest({ url: csrfUrl, method: \"GET\" }, (error, response) => {",
+          "        if (error || !response || response.code !== 200) {",
+          "            console.warn(\"Could not fetch a CSRF token\", error);",
+          "            return;",
+          "        }",
+          "",
+          "        const token = response.json().token;",
+          "        pm.environment.set(\"CSRF_TOKEN\", token);",
+          "        pm.request.headers.upsert({ key: \"X-XSRF-TOKEN\", value: token });",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"User created (201) or already exists (409)\", () => {",
+                  "    pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 409) {",
+                  "    console.info(\"Email or mobile already registered. Change USER_EMAIL / USER_MOBILE in the environment.\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/vnd.jobra+json;v={{API_VERSION}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"{{USER_NAME}}\",\n    \"email\": \"{{USER_EMAIL}}\",\n    \"mobileNumber\": \"{{USER_MOBILE}}\",\n    \"password\": \"{{USER_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/api/auth/register",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test(\"Returns a JWT token\", () => {",
+                  "    pm.expect(body.jwtToken).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns the authenticated user\", () => {",
+                  "    pm.expect(body.user).to.be.an(\"object\");",
+                  "    pm.expect(body.user.email).to.eql(pm.environment.get(\"USER_EMAIL\"));",
+                  "});",
+                  "",
+                  "// Saved for later requests: Authorization: Bearer {{JWT_TOKEN}}",
+                  "pm.environment.set(\"JWT_TOKEN\", body.jwtToken);",
+                  "if (body.user && body.user.userId) {",
+                  "    pm.environment.set(\"USER_ID\", String(body.user.userId));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/vnd.jobra+json;v={{API_VERSION}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"{{USER_EMAIL}}\",\n    \"password\": \"{{USER_PASSWORD}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/api/auth/login",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Security",
+      "item": [
+        {
+          "name": "CSRF Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test(\"Returns a CSRF token\", () => {",
+                  "    pm.expect(body.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "",
+                  "// Postman also stores the XSRF-TOKEN cookie from this response automatically.",
+                  "pm.environment.set(\"CSRF_TOKEN\", body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/vnd.jobra+json;v={{API_VERSION}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/csrf-token",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "csrf-token"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Company",
+      "item": [
+        {
+          "name": "Get All Companies",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Response is a list of companies\", () => {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/vnd.jobra+json;v={{API_VERSION}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/companies",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "companies"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Contact",
+      "item": [
+        {
+          "name": "Send Contact Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Contact created\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Body confirms the save\", () => {",
+                  "    pm.expect(pm.response.text()).to.include(\"Contact saved successfully\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/vnd.jobra+json;v={{API_VERSION}}"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{CSRF_TOKEN}}",
+                "description": "Filled by the Security / CSRF Token request or automatically by the collection pre-request script."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"{{USER_NAME}}\",\n    \"email\": \"{{USER_EMAIL}}\",\n    \"subject\": \"Question about a job\",\n    \"message\": \"Hello, I would like more information about the open positions.\",\n    \"userType\": \"Job Seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/api/contacts",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "contacts"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
 }
