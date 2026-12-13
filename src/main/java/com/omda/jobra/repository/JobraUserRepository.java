@@ -11,4 +11,6 @@ public interface JobraUserRepository extends JpaRepository<JobraUser, Long> {
 
 
     Optional<JobraUser> findByEmailOrMobileNumber(String email, String mobileNumber);
+
+    JobraUser findByEmail(String email);
 }
