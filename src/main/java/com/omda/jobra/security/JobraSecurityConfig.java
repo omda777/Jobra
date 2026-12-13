@@ -2,25 +2,27 @@ package com.omda.jobra.security;
 
 
 import com.omda.jobra.security.filters.JwtTokenValidatorFilter;
+import com.omda.jobra.security.util.JwtUtil;
 import lombok.AllArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.authentication.password.CompromisedPasswordChecker;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.crypto.password4j.BcryptPassword4jPasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.password.HaveIBeenPwnedRestApiPasswordChecker;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -45,32 +47,30 @@ public class JobraSecurityConfig {
 
     @Bean
     @Order(0)
-    SecurityFilterChain customSecurityFilterChain(HttpSecurity http) {
-        return http.csrf(csrfConfig -> csrfConfig.disable())
+    SecurityFilterChain customSecurityFilterChain(HttpSecurity http, JwtUtil jwtUtil) {
+        return http.csrf(csrfConfig -> csrfConfig
+                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        // Login and registration cannot carry a CSRF token yet (the user has no
+                        // session/token), so they are exempt. Everything else keeps CSRF protection.
+                        .ignoringRequestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/auth/**")))
                 .cors(corsConfig -> corsConfig.configurationSource(corsConfigurationSource()))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint((request, response, authException) ->
+                                writeJsonError(response, HttpStatus.UNAUTHORIZED, "Authentication required"))
+                        .accessDeniedHandler((request, response, accessDeniedException) ->
+                                writeJsonError(response, HttpStatus.FORBIDDEN, "Access denied")))
                 .authorizeHttpRequests((requests) ->{
                     publicPaths.forEach(path -> requests.requestMatchers(path).permitAll());
                     securePaths.forEach(path -> requests.requestMatchers(path).authenticated());
                     requests.anyRequest().authenticated();
 
                 })
-                .addFilterBefore(new JwtTokenValidatorFilter(publicPaths) , BasicAuthenticationFilter.class)
+                .addFilterBefore(new JwtTokenValidatorFilter(publicPaths, jwtUtil), BasicAuthenticationFilter.class)
                 .formLogin(flc -> flc.disable() )
                 .httpBasic(withDefaults())
                 .build();
 
-    }
-
-
-    @Bean
-    public UserDetailsService userDetailsService() {
-        var user1 = User.builder().username("abdo")
-                .password("$2a$12$QY8312TOtrA7VoNWLvtGseZv9C.JGjZHPIApWjt07ppLuEnrX4J/m")
-                .roles("USER").build();
-        var user2 = User.builder().username("admin")
-                .password("$2a$12$QY8312TOtrA7VoNWLvtGseZv9C.JGjZHPIApWjt07ppLuEnrX4J/m")
-                .roles("ADMIN").build();
-        return new InMemoryUserDetailsManager(user1, user2);
     }
 
 
@@ -87,15 +87,27 @@ public class JobraSecurityConfig {
         source.registerCorsConfiguration("/**", config);
         return source;
     }
+
     @Bean
-    public AuthenticationManager authenticationManager() {
-        var autheticationProvider = new DaoAuthenticationProvider(userDetailsService());
-        autheticationProvider.setPasswordEncoder(passwordEncoder());
-        return new ProviderManager(autheticationProvider);
+    public AuthenticationManager authenticationManager(JobraUsernamePwdAuthenticationProvider jobraUserAuthenticationProvider) {
+        return new ProviderManager(jobraUserAuthenticationProvider);
     }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public CompromisedPasswordChecker compromisedPasswordChecker() {
+        return new HaveIBeenPwnedRestApiPasswordChecker();
+    }
+
+    private static void writeJsonError(jakarta.servlet.http.HttpServletResponse response,
+                                       HttpStatus status,
+                                       String message) throws java.io.IOException {
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.getWriter().write("{\"status\": " + status.value() + ", \"message\": \"" + message + "\"}");
     }
 }
